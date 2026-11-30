@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Lab 02 - Bitcoin Script (testnet). Chi dung thu vien chuan cua Python, khong can pip.
 
 Lenh:
