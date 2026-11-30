@@ -1,9 +1,11 @@
+#!/usr/bin/env python3
 """Lab 02 - Bitcoin Script (testnet). Chi dung thu vien chuan cua Python, khong can pip.
 
 Lenh:
   selftest                          chay offline: kiem tra khoa/dia chi + chay Script P2PKH & multisig
   p2pkh-new                         tao khoa + dia chi P2PKH testnet  -> wallet.json
-  p2pkh-spend <dia_chi_nhan> [phi]  rut het UTXO cua dia chi P2PKH (them --dry de chi in hex)
+  p2pkh-spend <dia_chi_nhan> [phi] [txid:vout:satoshi ...]  rut het UTXO (them --dry de chi in hex;
+                                    neu API loi, nhap tay UTXO lay tu trang mempool)
   multisig-new                      tao 2 khoa + dia chi P2SH 2-of-2  -> wallet.json
   multisig-spend <dia_chi_nhan> [phi]
 Bien moi truong API (mac dinh mempool.space testnet4): export BTC_API=https://blockstream.info/testnet/api
@@ -149,7 +151,7 @@ def build(utxos, dest, fee, privs, redeem=None):
     return ins, outs, sigs
 
 
-# ---------- May chay Script toi thieu (de tu kiem tra va minh hoa stack) ----------
+# ---------- May chay Script toi thieu (kiem tra va minh hoa stack) ----------
 def run(script, stack, ctx, trace=False):
     ins, outs, i, spk = ctx
     p = 0
@@ -251,10 +253,13 @@ def new(kind):
 
 
 def spend(kind, args):
-    dry = "--dry" in args; args = [a for a in args if a != "--dry"]
+    dry = "--dry" in args
+    man = [a for a in args if ":" in a]                                # UTXO nhap tay: txid:vout:satoshi
+    args = [a for a in args if ":" not in a and a != "--dry"]
     dest, fee = args[0], int(args[1]) if len(args) > 1 else 500
     w = json.load(open(WALLET))[kind]
-    us = utxos_of(w["addr"]); assert us, "chua co UTXO (cho faucet / xac nhan)"
+    us = [dict(txid=t, vout=int(v), value=int(x)) for t, v, x in (m.split(":") for m in man)] or utxos_of(w["addr"])
+    assert us, "chua co UTXO (cho faucet / xac nhan)"
     privs = [int(k, 16) for k in w["keys"]]
     redeem = bytes.fromhex(w["redeem"]) if kind == "multisig" else None
     ins, outs, sigs = build(us, dest, fee, privs, redeem)
